@@ -19,8 +19,6 @@
 // 
 //////////////////////////////////////////////////////////////////////////////////
 
-`timescale 1ns/1ps
-
 module fifo_tb;
 
     parameter DEPTH      = 16;
@@ -51,6 +49,45 @@ module fifo_tb;
         .empty(empty),
         .data_out(data_out)
     );
+    
+    task automatic write_fifo;
+        input [WIDTH - 1: 0] data;
+        
+        begin
+            data_in = data;
+             write_en = 1;
+            @(posedge clk);
+            write_en = 0;
+            data_in = 0;
+            @(posedge clk);
+        end
+    endtask
+    
+    task automatic read_fifo;
+        
+        begin
+             read_en = 1;
+            @(posedge clk);
+            read_en = 0;
+            @(posedge clk);
+        end
+    endtask
+    
+    task automatic simultaneous_rw_fifo;
+        input [WIDTH - 1: 0] data;
+        
+        begin
+            data_in  = data;
+            write_en = 1;
+            read_en  = 1;
+            @(posedge clk);
+            write_en = 0;
+            read_en  = 0;
+            data_in = 0;
+            @(posedge clk);
+        end
+    endtask
+    
     //--------------------------------------------------
     // Clock Generation
     //--------------------------------------------------
@@ -79,21 +116,14 @@ module fifo_tb;
 //--------------------------------------------------          
        $display("\n----- Test 1 : Single Write -----");
             @(posedge clk);
-            data_in = 8'h55;
-            write_en = 1;
-            @(posedge clk);
-            write_en = 0;
-            data_in = 0;
+            write_fifo(8'h55);
             
 //--------------------------------------------------
 // Test 2 : Single Read
 //--------------------------------------------------
        $display("\n----- Test 2 : Single Read -----");
             @(posedge clk);
-            read_en = 1;
-            @(posedge clk);
-            read_en = 0;
-            @(posedge clk);
+            read_fifo();
 
 //--------------------------------------------------
 // Test 3 : FILL FIFO
@@ -102,12 +132,7 @@ module fifo_tb;
 
         for (i = 0; i < DEPTH; i = i + 1)
         begin
-            data_in  = $random;
-            write_en = 1;
-            @(posedge clk);
-            write_en = 0;
-            data_in = 0;
-            @(posedge clk);
+            write_fifo($random);
         end
         
 //--------------------------------------------------
@@ -116,12 +141,7 @@ module fifo_tb;
 
         $display("\n----- Test 4 : Overflow -----");
 
-            data_in  = 8'hAA;
-            write_en = 1;
-            @(posedge clk);
-            write_en = 0;
-            data_in  = 0;
-            @(posedge clk);
+            write_fifo(8'hAA);
             
 //--------------------------------------------------
 // Test 5 : Empty FIFO
@@ -131,10 +151,7 @@ module fifo_tb;
 
         for(i = 0; i < DEPTH; i = i + 1)
             begin
-            read_en = 1;
-            @(posedge clk);
-            read_en = 0;
-            @(posedge clk);
+            read_fifo();
             end
             
 //--------------------------------------------------
@@ -143,10 +160,7 @@ module fifo_tb;
 
         $display("\n----- Test 6 : Underflow -----");
 
-        read_en = 1;
-        @(posedge clk);
-        read_en = 0;
-        @(posedge clk);
+        read_fifo();
       
 //--------------------------------------------------
 // Test 7 : Simultaneous Read & Write
@@ -157,28 +171,18 @@ module fifo_tb;
 // Preload FIFO
         for(i = 0; i < 4; i = i + 1)
         begin
-            data_in  = test_data[i];
-            write_en = 1;
-            @(posedge clk);
-            write_en = 0;
-            @(posedge clk);
+            write_fifo(test_data[i]);
         end
 
 // Simultaneous transaction
 
-        data_in  = 8'hAA;
-        write_en = 1;
-        read_en  = 1;
-        @(posedge clk);
-        write_en = 0;
-        read_en  = 0;
-        @(posedge clk);
+        simultaneous_rw_fifo(8'hAA);
           
 //--------------------------------------------------
-// Test 8 : Pointer Wrap-around
+// Test 8 : Mixed Read/Write Stress Test
 //--------------------------------------------------
 
-        $display("\n----- Test 8 : Pointer Wrap-around -----");
+        $display("\n----- Test 8 : Mixed Read/Write Stress Test -----");
 
 //--------------------------------------------------
 // Step 1 : Write 8 values
@@ -186,15 +190,7 @@ module fifo_tb;
 
         for(i = 0; i < 8; i = i + 1)
         begin
-            data_in  = i + 8'h10;      // 10,11,12...17
-            write_en = 1;
-
-            @(posedge clk);
-
-            write_en = 0;
-            data_in  = 0;
-
-            @(posedge clk);
+            write_fifo(i + 8'h10);
         end
 
 //--------------------------------------------------
@@ -203,13 +199,7 @@ module fifo_tb;
 
         for(i = 0; i < 5; i = i + 1)
         begin
-            read_en = 1;
-
-            @(posedge clk);
-
-            read_en = 0;
-
-            @(posedge clk);
+            read_fifo();
         end
 
 //--------------------------------------------------
@@ -218,15 +208,7 @@ module fifo_tb;
 
         for(i = 0; i < 5; i = i + 1)
         begin
-            data_in  = i + 8'hA0;      // A0,A1,A2,A3,A4
-            write_en = 1;
-
-            @(posedge clk);
-
-            write_en = 0;
-            data_in  = 0;
-
-            @(posedge clk);
+            write_fifo(i + 8'hA0);
         end
 
         @(posedge clk);
